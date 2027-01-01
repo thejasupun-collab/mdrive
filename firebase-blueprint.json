@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "ResourceOverride": {
+      "title": "ResourceOverride",
+      "description": "Admin-managed resource link added, updated, or archived in Firestore and merged live on top of the bundled 2nd MBBS catalog.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220,
+          "description": "Display title of the resource."
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Gross", "Histo", "Embryo", "Physiology", "Biochemistry"],
+          "description": "Primary 2nd MBBS subject code."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["Kuppi / Video", "Past Paper", "Notes", "Spot", "Other", "Tute", "OSPE", "Folder"],
+          "description": "Resource type category."
+        },
+        "batch": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional batch label such as 42nd or 43rd."
+        },
+        "term": {
+          "type": "integer",
+          "description": "Syllabus term number from 0 (mixed) to 5."
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Syllabus topic or system group."
+        },
+        "subTopic": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional subtopic name."
+        },
+        "viewUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https?://.+",
+          "description": "HTTPS or HTTP URL to open the resource (Drive, Docs, Forms, or Folder)."
+        },
+        "downloadUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://.+)$",
+          "description": "Optional direct download URL."
+        },
+        "meta": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional metadata line (date, size, folder path)."
+        },
+        "format": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "File format label such as PDF, Video, PPTX, DOCX, Folder."
+        },
+        "asideReason": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional reason if set aside as supplementary material."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "description": "Whether this resource is visible or archived/hidden."
+        },
+        "isOverride": {
+          "type": "boolean",
+          "description": "True when overriding or archiving a bundled catalog item."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who created this entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "subject",
+        "kind",
+        "batch",
+        "term",
+        "topic",
+        "subTopic",
+        "viewUrl",
+        "downloadUrl",
+        "meta",
+        "format",
+        "asideReason",
+        "status",
+        "isOverride",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Allowlisted admin UID marker stored server-side only.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Granted administrative role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/ResourceOverride" },
+      "description": "Publicly readable catalog additions, overrides, and archive flags managed exclusively by verified admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin allowlist checked by security rules; client writes forbidden."
+    }
+  }
+}

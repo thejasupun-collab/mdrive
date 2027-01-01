@@ -1,0 +1,6 @@
+{
+  "name": "2nd MBBS Master Portal",
+  "description": "Mobile-first study portal and installable Android app for 2nd MBBS resources, past papers, OSPEs, spots, and live admin-managed Drive links at mdrive.live.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'thejasupun2005@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // ---- Validation Blueprints (synced verbatim with firebase-blueprint.json) ----
+    function isValidResource(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 220
+        && data.subject in ['Gross', 'Histo', 'Embryo', 'Physiology', 'Biochemistry']
+        && data.kind in ['Kuppi / Video', 'Past Paper', 'Notes', 'Spot', 'Other', 'Tute', 'OSPE', 'Folder']
+        && data.batch is string && data.batch.size() <= 40
+        && data.term is int && data.term >= 0 && data.term <= 5
+        && data.topic is string && data.topic.size() <= 120
+        && data.subTopic is string && data.subTopic.size() <= 120
+        && data.viewUrl is string && data.viewUrl.size() >= 8 && data.viewUrl.size() <= 500
+        && data.viewUrl.matches('^https?://.+')
+        && data.downloadUrl is string && data.downloadUrl.size() <= 500
+        && data.downloadUrl.matches('^(|https?://.+)$')
+        && data.meta is string && data.meta.size() <= 300
+        && data.format is string && data.format.size() <= 40
+        && data.asideReason is string && data.asideReason.size() <= 160
+        && data.status in ['active', 'archived']
+        && data.isOverride is bool
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactResourceCreateKeys(data) {
+      return data.keys().hasAll([
+          'name', 'subject', 'kind', 'batch', 'term', 'topic', 'subTopic',
+          'viewUrl', 'downloadUrl', 'meta', 'format', 'asideReason',
+          'status', 'isOverride', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'subject', 'kind', 'batch', 'term', 'topic', 'subTopic',
+          'viewUrl', 'downloadUrl', 'meta', 'format', 'asideReason',
+          'status', 'isOverride', 'authorUid', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    // ---- /resources/{resourceId} ----
+    // Public read of non-PII catalog entries (students require zero accounts)
+    // Writes strictly restricted to verified admins with schema + temporal + immutability checks
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId)
+        && existing().status in ['active', 'archived'];
+
+      allow list: if existing().status in ['active', 'archived'];
+
+      allow create: if isSignedIn()
+        && isValidId(resourceId)
+        && hasExactResourceCreateKeys(incoming())
+        && isValidResource(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(resourceId)
+        && isValidResource(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: archive/restore status toggle
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          // Action: full admin metadata/link update (authorUid & createdAt immutable)
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'subject', 'kind', 'batch', 'term', 'topic', 'subTopic',
+            'viewUrl', 'downloadUrl', 'meta', 'format', 'asideReason',
+            'status', 'isOverride', 'updatedAt'
+          ])
+        )
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(resourceId)
+        && isAdmin();
+    }
+
+    // ---- /admins/{uid} ----
+    // Owner-only read of their own allowlist marker; client writes strictly forbidden
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}
